@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Easy",
+    "level": 1,
+    "randomness": 80
+  },
+  {
+    "name": "Intermediate",
+    "level": 3,
+    "randomness": 30
+  },
+  {
+    "name": "Hard",
+    "level": 5,
+    "randomness": 0
+  }
+]

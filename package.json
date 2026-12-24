@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "js-chess-engine": "^2.4.6"
+  }
+}
