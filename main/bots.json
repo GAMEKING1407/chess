@@ -4,5 +4,9 @@
     "elo": 600,
     "image": "./img/lemon-bot.svg"
   },
-  
+  {
+    "name": "Orange Cat",
+    "elo": 1200,
+    "image": "./img/orange-cat.svg"
+  }
 ]
