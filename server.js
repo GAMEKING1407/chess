@@ -12,7 +12,7 @@ const PUBLIC_DIR = join(APP_ROOT, "main");
 const DB_PATH = resolve(process.env.DB_PATH || join(APP_ROOT, "data", "chess.sqlite"));
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 3000);
-const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 16 * 1024;
 const COOKIE_NAME = "chess_session";
 
