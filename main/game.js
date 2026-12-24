@@ -2,7 +2,11 @@ import { Game } from "https://esm.sh/js-chess-engine@2.4.6?bundle";
 
 const boardEl = document.getElementById("board");
 const statusEl = document.getElementById("status");
-const botSelect = document.getElementById("bot");
+const botPicker = document.getElementById("bot-picker");
+const botOptions = document.getElementById("bot-options");
+const selectedBotImage = document.getElementById("selected-bot-image");
+const selectedBotName = document.getElementById("selected-bot-name");
+const selectedBotElo = document.getElementById("selected-bot-elo");
 const authFormsEl = document.getElementById("auth-forms");
 const profileViewEl = document.getElementById("profile-view");
 const accountMessageEl = document.getElementById("account-message");
@@ -28,7 +32,7 @@ const PIECE_IMAGES = {
   p: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_pdt45.svg",
 };
 
-let bots = [{ name: "Default", level: 3, randomness: 0 }];
+let bots = [{ name: "Easy", elo: 600, image: "./bot-easy.svg" }];
 let selectedBot = bots[0];
 let currentUser = null;
 let game = new Game();
@@ -92,23 +96,61 @@ async function loadBots() {
     if (
       !Array.isArray(loadedBots) ||
       loadedBots.length === 0 ||
-      loadedBots.some((bot) => !bot || typeof bot.name !== "string")
+      loadedBots.some((bot) =>
+        !bot ||
+        typeof bot.name !== "string" ||
+        !Number.isInteger(bot.elo) ||
+        bot.elo < 100 ||
+        bot.elo > 3000 ||
+        typeof bot.image !== "string"
+      )
     ) {
-      throw new Error("bots.json must contain a non-empty list of named opponents.");
+      throw new Error("bots.json must contain opponents with a name, image, and ELO from 100 to 3000.");
     }
     bots = loadedBots;
     selectedBot = bots[0];
   } catch (error) {
     console.error(error);
+    setAccountMessage(`Opponent list could not be loaded: ${error.message}`, "error");
   }
 
-  botSelect.replaceChildren();
+  renderBotOptions();
+}
+
+function renderBotOptions() {
+  selectedBotImage.src = selectedBot.image;
+  selectedBotImage.hidden = false;
+  selectedBotName.textContent = selectedBot.name;
+  selectedBotElo.textContent = `${selectedBot.elo} ELO`;
+  botOptions.replaceChildren();
+
   bots.forEach((bot, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = bot.name || `Bot ${index + 1}`;
-    botSelect.appendChild(option);
+    const option = document.createElement("button");
+    const image = document.createElement("img");
+    const label = document.createElement("span");
+    const name = document.createElement("span");
+    const elo = document.createElement("span");
+    option.type = "button";
+    option.setAttribute("aria-label", `${bot.name}, ${bot.elo} ELO`);
+    option.setAttribute("aria-pressed", String(bot === selectedBot));
+    option.dataset.botIndex = String(index);
+    image.src = bot.image;
+    image.alt = "";
+    label.className = "bot-label";
+    name.textContent = bot.name;
+    elo.textContent = `${bot.elo} ELO`;
+    label.append(name, elo);
+    option.append(image, label);
+    botOptions.appendChild(option);
   });
+}
+
+function getBotAiSettings(bot) {
+  const strength = Math.max(0, Math.min(1, (bot.elo - 600) / 1600));
+  return {
+    level: 1 + Math.round(strength * 4),
+    randomness: Math.round((1 - strength) * 100),
+  };
 }
 
 async function recordResult(result) {
@@ -235,7 +277,7 @@ function playMove(from, to) {
     window.setTimeout(() => {
       if (currentSession !== gameSession || game.exportJson().isFinished) return;
       try {
-        game.ai({ level: selectedBot.level, randomness: selectedBot.randomness });
+        game.ai(getBotAiSettings(selectedBot));
         render();
       } catch (error) {
         setStatus(`The opponent could not make a move: ${error.message}. Start a new game to try again.`, "error");
@@ -324,8 +366,12 @@ document.getElementById("logout").addEventListener("click", async () => {
     setAccountMessage(`Could not log out: ${error.message}`, "error");
   }
 });
-botSelect.addEventListener("change", () => {
-  selectedBot = bots[Number(botSelect.value)] ?? bots[0];
+botOptions.addEventListener("click", (event) => {
+  const option = event.target.closest("button[data-bot-index]");
+  if (!option) return;
+  selectedBot = bots[Number(option.dataset.botIndex)] ?? bots[0];
+  renderBotOptions();
+  botPicker.open = false;
 });
 document.getElementById("new-game").addEventListener("click", startNewGame);
 

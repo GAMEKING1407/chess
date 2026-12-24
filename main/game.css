@@ -71,6 +71,40 @@ main > section {
   gap: 0.25rem;
 }
 
+#bot-picker > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#bot-picker summary img {
+  width: 3rem;
+  height: 3rem;
+}
+
+#bot-options {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+#bot-options button {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+#bot-options button img {
+  width: 3rem;
+  height: 3rem;
+}
+
+#bot-options button .bot-label {
+  display: grid;
+}
+
 @media (max-width: 48rem) {
   main {
     grid-template-columns: 1fr;

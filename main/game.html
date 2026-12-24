@@ -67,8 +67,15 @@
       </section>
 
       <section id="settings" aria-label="Game settings">
-        <label for="bot">Opponent strength</label>
-        <select id="bot"></select>
+        <p>Choose an opponent</p>
+        <details id="bot-picker">
+          <summary>
+            <img id="selected-bot-image" alt="" hidden />
+            <span id="selected-bot-name">Loading opponents…</span>
+            <span id="selected-bot-elo"></span>
+          </summary>
+          <div id="bot-options" role="group" aria-label="Available opponents"></div>
+        </details>
       </section>
     </main>
     <script src="game.js" type="module"></script>

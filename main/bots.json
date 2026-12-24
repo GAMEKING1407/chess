@@ -1,17 +1,8 @@
 [
   {
-    "name": "Easy",
-    "level": 1,
-    "randomness": 80
+    "name": "LemonBot",
+    "elo": 600,
+    "image": "./img/lemon-bot.svg"
   },
-  {
-    "name": "Intermediate",
-    "level": 3,
-    "randomness": 30
-  },
-  {
-    "name": "Hard",
-    "level": 5,
-    "randomness": 0
-  }
+  
 ]
