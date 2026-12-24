@@ -1,142 +1,344 @@
-    <script type="module">
-      import { Game } from "https://esm.sh/js-chess-engine@2.4.6?bundle";
+import { Game } from "https://esm.sh/js-chess-engine@2.4.6?bundle";
 
-      const game = new Game();
-      const boardEl = document.getElementById("board");
-      const statusEl = document.getElementById("status");
-      const botSelect = document.getElementById("bot");
-      let bots = [
-        { name: "Default", level: 3, randomness: 0 },
-      ];
-      let selectedBot = bots[0];
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const botSelect = document.getElementById("bot");
+const authFormsEl = document.getElementById("auth-forms");
+const profileViewEl = document.getElementById("profile-view");
+const accountMessageEl = document.getElementById("account-message");
+const profileSummaryEl = document.getElementById("profile-summary");
+const selectionHintEl = document.getElementById("selection-hint");
 
-      async function loadBots() {
-        try {
-          const response = await fetch("./bots.json");
-          if (!response.ok) throw new Error(`Could not load bots.json: ${response.status}`);
-          const loadedBots = await response.json();
-          if (!Array.isArray(loadedBots) || loadedBots.length === 0) {
-            throw new Error("bots.json must contain a non-empty array");
-          }
-          bots = loadedBots;
-          selectedBot = bots[0];
-          botSelect.replaceChildren();
-          bots.forEach((bot, index) => {
-            const option = document.createElement("option");
-            option.value = String(index);
-            option.textContent = bot.name || `Bot ${index + 1}`;
-            botSelect.appendChild(option);
-          });
-        } catch (error) {
-          botSelect.replaceChildren();
-          bots.forEach((bot, index) => {
-            const option = document.createElement("option");
-            option.value = String(index);
-            option.textContent = bot.name;
-            botSelect.appendChild(option);
-          });
-          console.error(error);
-        }
+const PIECE_NAMES = {
+  K: "white king", Q: "white queen", R: "white rook", B: "white bishop", N: "white knight", P: "white pawn",
+  k: "black king", q: "black queen", r: "black rook", b: "black bishop", n: "black knight", p: "black pawn",
+};
+const PIECE_IMAGES = {
+  K: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_klt45.svg",
+  Q: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qlt45.svg",
+  R: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rlt45.svg",
+  B: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_blt45.svg",
+  N: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_nlt45.svg",
+  P: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_plt45.svg",
+  k: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_kdt45.svg",
+  q: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qdt45.svg",
+  r: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rdt45.svg",
+  b: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_bdt45.svg",
+  n: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_ndt45.svg",
+  p: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_pdt45.svg",
+};
+
+let bots = [{ name: "Default", level: 3, randomness: 0 }];
+let selectedBot = bots[0];
+let currentUser = null;
+let game = new Game();
+let selectedSquare = null;
+let validTargets = [];
+let draggedSquare = null;
+let gameStarted = false;
+let gameFinished = false;
+let resultRecorded = false;
+let gameSession = 0;
+
+function setAccountMessage(message, kind = "success") {
+  accountMessageEl.textContent = message;
+  accountMessageEl.dataset.kind = kind;
+}
+
+function setStatus(message, kind = "") {
+  statusEl.textContent = message;
+  statusEl.dataset.kind = kind;
+}
+
+async function api(path, options = {}) {
+  const headers = { ...options.headers };
+  if (options.body) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, { ...options, headers, credentials: "same-origin" });
+  if (response.status === 204) return null;
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+  if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+  return payload;
+}
+
+function renderAuthState() {
+  authFormsEl.hidden = Boolean(currentUser);
+  profileViewEl.hidden = !currentUser;
+  document.getElementById("logged-in-name").textContent = currentUser
+    ? `Signed in as ${currentUser.username}`
+    : "";
+  document.getElementById("logout").disabled = gameStarted && !gameFinished;
+}
+
+function renderStats() {
+  document.getElementById("wins").textContent = currentUser ? String(currentUser.wins) : "—";
+  document.getElementById("draws").textContent = currentUser ? String(currentUser.draws) : "—";
+  document.getElementById("losses").textContent = currentUser ? String(currentUser.losses) : "—";
+  profileSummaryEl.textContent = currentUser
+    ? `${currentUser.username} · ${currentUser.games} ${currentUser.games === 1 ? "game" : "games"} played`
+    : "Log in or create an account to see your stats.";
+}
+
+async function loadBots() {
+  try {
+    const response = await fetch("./bots.json");
+    if (!response.ok) throw new Error(`Could not load bots.json: ${response.status}`);
+    const loadedBots = await response.json();
+    if (
+      !Array.isArray(loadedBots) ||
+      loadedBots.length === 0 ||
+      loadedBots.some((bot) => !bot || typeof bot.name !== "string")
+    ) {
+      throw new Error("bots.json must contain a non-empty list of named opponents.");
+    }
+    bots = loadedBots;
+    selectedBot = bots[0];
+  } catch (error) {
+    console.error(error);
+  }
+
+  botSelect.replaceChildren();
+  bots.forEach((bot, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = bot.name || `Bot ${index + 1}`;
+    botSelect.appendChild(option);
+  });
+}
+
+async function recordResult(result) {
+  try {
+    const response = await api("/api/results", {
+      method: "POST",
+      body: JSON.stringify({ result }),
+    });
+    currentUser = response.user;
+    renderAuthState();
+    renderStats();
+    setAccountMessage("Game result saved to your account.");
+  } catch (error) {
+    setAccountMessage(`Game finished, but its result could not be saved: ${error.message}`, "error");
+  }
+}
+
+function finishGame(state) {
+  if (!state.isFinished || resultRecorded) return;
+
+  gameFinished = true;
+  resultRecorded = true;
+  let resultMessage;
+  let result;
+
+  if (state.checkMate) {
+    const whiteWon = state.turn === "black";
+    resultMessage = whiteWon ? "Checkmate — you win!" : "Checkmate — the opponent wins.";
+    result = whiteWon ? "win" : "loss";
+  } else {
+    resultMessage = "Game drawn.";
+    result = "draw";
+  }
+  setStatus(resultMessage, result === "win" ? "success" : "");
+  renderAuthState();
+
+  if (currentUser) void recordResult(result);
+}
+
+function render() {
+  const state = game.exportJson();
+  boardEl.replaceChildren();
+
+  const files = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
+
+  ranks.forEach((rank, rankIndex) => {
+    const row = document.createElement("tr");
+    files.forEach((file, fileIndex) => {
+      const square = `${file}${rank}`;
+      const piece = state.pieces[square];
+      const tableCell = document.createElement("td");
+      const button = document.createElement("button");
+      const isSelected = square === selectedSquare;
+      const isTarget = validTargets.includes(square);
+      button.type = "button";
+      button.classList.add((rankIndex + fileIndex) % 2 === 0 ? "light-square" : "dark-square");
+      button.draggable = Boolean(piece && piece === piece.toUpperCase() && currentUser && state.turn === "white");
+      if (piece) {
+        const image = document.createElement("img");
+        image.src = PIECE_IMAGES[piece];
+        image.alt = PIECE_NAMES[piece];
+        image.draggable = false;
+        button.appendChild(image);
+        if (isTarget) button.append(" *");
+      } else {
+        button.textContent = isTarget ? "*" : "·";
       }
-
-      botSelect.addEventListener("change", () => {
-        selectedBot = bots[Number(botSelect.value)] ?? bots[0];
-      });
-
-      const PIECE_IMAGES = {
-        K: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_klt45.svg",
-        Q: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qlt45.svg",
-        R: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rlt45.svg",
-        B: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_blt45.svg",
-        N: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_nlt45.svg",
-        P: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_plt45.svg",
-        k: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_kdt45.svg",
-        q: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qdt45.svg",
-        r: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rdt45.svg",
-        b: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_bdt45.svg",
-        n: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_ndt45.svg",
-        p: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_pdt45.svg",
-      };
-
-      let selectedSquare = null;
-      let validTargets = [];
-
-      function render() {
-        const state = game.exportJson();
-        boardEl.innerHTML = "";
-
-        const files = ["A", "B", "C", "D", "E", "F", "G", "H"];
-        const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
-
-        ranks.forEach((rank, rIdx) => {
-          files.forEach((file, fIdx) => {
-            const square = `${file}${rank}`;
-            const cell = document.createElement("div");
-
-            const isDark = (rIdx + fIdx) % 2 === 1;
-            cell.style.cssText = `
-          width: 50px; height: 50px; display: flex; align-items: center;
-          justify-content: center; font-size: 32px; cursor: pointer;
-          background: ${isDark ? "#769656" : "#eeeed2"};
-        `;
-
-            if (square === selectedSquare) cell.style.background = "#f6f669";
-            if (validTargets.includes(square))
-              cell.style.boxShadow = "inset 0 0 0 4px rgba(0,0,0,0.35)";
-
-            const piece = state.pieces[square];
-            if (piece) {
-              const image = document.createElement("img");
-              image.src = PIECE_IMAGES[piece];
-              image.alt = piece;
-              image.draggable = false;
-              image.style.width = "42px";
-              image.style.height = "42px";
-              image.style.pointerEvents = "none";
-              cell.appendChild(image);
-            }
-
-            cell.onclick = () => handleSquareClick(square, state);
-            boardEl.appendChild(cell);
-          });
-        });
-
-        if (state.checkMate) statusEl.textContent = "Checkmate!";
-        else if (state.isFinished) statusEl.textContent = "Game Over (Draw)";
-        else
-          statusEl.textContent = `${state.turn.toUpperCase()}'s Turn ${state.check ? "(Check!)" : ""}`;
-      }
-
-      function handleSquareClick(square, state) {
-        if (state.isFinished || state.turn !== "white") return;
-
-        if (selectedSquare && validTargets.includes(square)) {
-          game.move(selectedSquare, square);
-          selectedSquare = null;
-          validTargets = [];
-          render();
-
-          if (!game.exportJson().isFinished) {
-            statusEl.textContent = "AI is thinking...";
-            setTimeout(() => {
-              game.ai(selectedBot);
-              render();
-            }, 50);
-          }
+      button.setAttribute("aria-label", `${square}${piece ? `, ${PIECE_NAMES[piece]}` : ""}${isTarget ? ", legal move" : ""}`);
+      button.setAttribute("aria-pressed", String(isSelected));
+      button.addEventListener("click", () => handleSquareClick(square, state));
+      button.addEventListener("dragstart", (event) => {
+        if (!button.draggable) {
+          event.preventDefault();
           return;
         }
+        draggedSquare = square;
+        event.dataTransfer.setData("text/plain", square);
+        event.dataTransfer.effectAllowed = "move";
+        selectionHintEl.textContent = `Dragging ${square}. Drop it on a legal destination.`;
+      });
+      button.addEventListener("dragend", () => {
+        draggedSquare = null;
+      });
+      button.addEventListener("dragover", (event) => {
+        const from = event.dataTransfer.getData("text/plain") || draggedSquare;
+        if (from && (game.moves(from)[from] ?? []).includes(square)) event.preventDefault();
+      });
+      button.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const from = event.dataTransfer.getData("text/plain") || draggedSquare;
+        if (from && (game.moves(from)[from] ?? []).includes(square)) playMove(from, square);
+      });
+      tableCell.appendChild(button);
+      row.appendChild(tableCell);
+    });
+    boardEl.appendChild(row);
+  });
 
-        const clickedPiece = state.pieces[square];
-        if (clickedPiece && clickedPiece === clickedPiece.toUpperCase()) {
-          selectedSquare = square;
-          validTargets = game.moves(square)[square] ?? [];
-        } else {
-          selectedSquare = null;
-          validTargets = [];
-        }
+  selectionHintEl.textContent = selectedSquare
+    ? `Selected ${selectedSquare}. Legal moves: ${validTargets.length ? validTargets.join(", ") : "none"}.`
+    : currentUser
+      ? "Click a piece and choose a marked move, or drag it to its destination."
+      : "Log in or create an account to play.";
+
+  if (state.checkMate || state.isFinished) {
+    finishGame(state);
+  } else {
+    setStatus(`${state.turn === "white" ? "Your" : "Opponent's"} turn${state.check ? " · Check!" : ""}`);
+  }
+}
+
+function playMove(from, to) {
+  game.move(from, to);
+  selectedSquare = null;
+  validTargets = [];
+  gameStarted = true;
+  renderAuthState();
+  render();
+
+  if (!game.exportJson().isFinished) {
+    setStatus("Opponent is thinking…");
+    const currentSession = gameSession;
+    window.setTimeout(() => {
+      if (currentSession !== gameSession || game.exportJson().isFinished) return;
+      try {
+        game.ai({ level: selectedBot.level, randomness: selectedBot.randomness });
         render();
+      } catch (error) {
+        setStatus(`The opponent could not make a move: ${error.message}. Start a new game to try again.`, "error");
       }
+    }, 50);
+  }
+}
 
-      render();
-      loadBots();
-    </script>
+function handleSquareClick(square, state) {
+  if (state.isFinished || state.turn !== "white") return;
+  if (!currentUser) {
+    setAccountMessage("Log in or create an account before starting a game.", "error");
+    return;
+  }
+
+  if (selectedSquare && validTargets.includes(square)) {
+    playMove(selectedSquare, square);
+    return;
+  }
+
+  const clickedPiece = state.pieces[square];
+  if (clickedPiece && clickedPiece === clickedPiece.toUpperCase()) {
+    selectedSquare = square;
+    validTargets = game.moves(square)[square] ?? [];
+  } else {
+    selectedSquare = null;
+    validTargets = [];
+  }
+  render();
+}
+
+function startNewGame() {
+  gameSession += 1;
+  game = new Game();
+  selectedSquare = null;
+  validTargets = [];
+  gameStarted = false;
+  gameFinished = false;
+  resultRecorded = false;
+  setAccountMessage("");
+  renderAuthState();
+  render();
+}
+
+async function submitAuth(event, endpoint) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submitButton = form.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  setAccountMessage("");
+
+  try {
+    const values = Object.fromEntries(new FormData(form));
+    const response = await api(endpoint, {
+      method: "POST",
+      body: JSON.stringify(values),
+    });
+    currentUser = response.user;
+    form.reset();
+    renderAuthState();
+    renderStats();
+    startNewGame();
+    setAccountMessage(endpoint === "/api/register" ? "Account created. You're ready to play!" : "You're signed in. Good luck!");
+  } catch (error) {
+    setAccountMessage(error.message, "error");
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+document.getElementById("login-form").addEventListener("submit", (event) => {
+  void submitAuth(event, "/api/login");
+});
+document.getElementById("register-form").addEventListener("submit", (event) => {
+  void submitAuth(event, "/api/register");
+});
+document.getElementById("logout").addEventListener("click", async () => {
+  try {
+    await api("/api/logout", { method: "POST" });
+    currentUser = null;
+    renderAuthState();
+    renderStats();
+    startNewGame();
+    setAccountMessage("You have been logged out.");
+  } catch (error) {
+    setAccountMessage(`Could not log out: ${error.message}`, "error");
+  }
+});
+botSelect.addEventListener("change", () => {
+  selectedBot = bots[Number(botSelect.value)] ?? bots[0];
+});
+document.getElementById("new-game").addEventListener("click", startNewGame);
+
+renderAuthState();
+renderStats();
+render();
+loadBots();
+api("/api/me")
+  .then((response) => {
+    currentUser = response.user;
+    renderAuthState();
+    renderStats();
+  })
+  .catch((error) => {
+    setAccountMessage(`Could not connect to the chess backend: ${error.message}`, "error");
+  });

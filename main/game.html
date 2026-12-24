@@ -3,23 +3,74 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chess Game</title>
+    <title>Chess</title>
+    <link rel="stylesheet" href="game.css" />
   </head>
   <body>
-    <h1>Chess Game</h1>
-    <label for="bot">Bot:</label>
-    <select id="bot"></select>
-    <div id="status">White's Turn</div>
-    <div
-      id="board"
-      style="
-        display: grid;
-        grid-template-columns: repeat(8, 50px);
-        width: 400px;
-        border: 2px solid #333;
-      "
-    ></div>
+    <main>
+      <h1>Chess</h1>
 
+      <section id="game" aria-label="Chess game">
+        <div class="game-controls">
+          <p id="status" role="status" aria-live="polite">Loading game…</p>
+          <button id="new-game" type="button">New game</button>
+        </div>
+        <table aria-label="Chess board">
+          <tbody id="board"></tbody>
+        </table>
+        <p id="selection-hint" aria-live="polite">Choose a profile to play as White.</p>
+      </section>
+
+      <section id="account" aria-labelledby="account-heading">
+        <h2 id="account-heading">Player account</h2>
+        <div id="auth-forms">
+          <form id="login-form">
+            <h3>Log in</h3>
+            <p>
+              <label for="login-name">Username</label>
+              <input id="login-name" name="username" type="text" minlength="2" maxlength="20" autocomplete="username" required />
+            </p>
+            <p>
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+            </p>
+            <button type="submit">Log in</button>
+          </form>
+
+          <form id="register-form">
+            <h3>Create an account</h3>
+            <p>
+              <label for="register-name">Username</label>
+              <input id="register-name" name="username" type="text" minlength="2" maxlength="20" autocomplete="username" required />
+            </p>
+            <p>
+              <label for="register-password">Password (at least 10 characters)</label>
+              <input id="register-password" name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required />
+            </p>
+            <button type="submit">Create account</button>
+          </form>
+        </div>
+        <div id="profile-view" hidden>
+          <p id="logged-in-name"></p>
+          <button id="logout" type="button">Log out</button>
+        </div>
+        <p id="account-message" role="status" aria-live="polite"></p>
+        <p>Use a unique password for your account to ensure security.</p>
+      </section>
+
+      <section id="record" aria-labelledby="record-heading">
+        <h2 id="record-heading">Your record</h2>
+        <p id="profile-summary">Log in or create an account to see your stats.</p>
+        <p>Wins: <span id="wins">—</span></p>
+        <p>Draws: <span id="draws">—</span></p>
+        <p>Losses: <span id="losses">—</span></p>
+      </section>
+
+      <section id="settings" aria-label="Game settings">
+        <label for="bot">Opponent strength</label>
+        <select id="bot"></select>
+      </section>
+    </main>
     <script src="game.js" type="module"></script>
   </body>
 </html>

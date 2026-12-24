@@ -1,0 +1,92 @@
+body {
+  margin: 0;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+main > h1 {
+  grid-column: 1 / -1;
+}
+
+main > section {
+  min-width: 0;
+}
+
+#game {
+  grid-row: span 3;
+}
+
+.game-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+#game table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+#game td {
+  padding: 0;
+  text-align: center;
+}
+
+#game td button {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+}
+
+#game td button.light-square {
+  background-color: #f0d9b5;
+}
+
+#game td button.dark-square {
+  background-color: #b58863;
+}
+
+#game td img {
+  width: 80%;
+  height: 80%;
+}
+
+#auth-forms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+#account form p {
+  display: grid;
+  gap: 0.25rem;
+}
+
+@media (max-width: 48rem) {
+  main {
+    grid-template-columns: 1fr;
+  }
+
+  main > h1 {
+    grid-column: 1;
+  }
+
+  #game {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 32rem) {
+  #auth-forms {
+    grid-template-columns: 1fr;
+  }
+}
