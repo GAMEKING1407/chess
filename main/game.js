@@ -7,8 +7,8 @@ const botOptions = document.getElementById("bot-options");
 const selectedBotImage = document.getElementById("selected-bot-image");
 const selectedBotName = document.getElementById("selected-bot-name");
 const selectedBotElo = document.getElementById("selected-bot-elo");
-const authFormsEl = document.getElementById("auth-forms");
-const profileViewEl = document.getElementById("profile-view");
+const accountSectionEl = document.getElementById("account");
+const accountStatusEl = document.getElementById("account-status");
 const accountMessageEl = document.getElementById("account-message");
 const profileSummaryEl = document.getElementById("profile-summary");
 const selectionHintEl = document.getElementById("selection-hint");
@@ -71,8 +71,8 @@ async function api(path, options = {}) {
 }
 
 function renderAuthState() {
-  authFormsEl.hidden = Boolean(currentUser);
-  profileViewEl.hidden = !currentUser;
+  accountSectionEl.hidden = Boolean(currentUser);
+  accountStatusEl.hidden = !currentUser;
   document.getElementById("logged-in-name").textContent = currentUser
     ? `Signed in as ${currentUser.username}`
     : "";

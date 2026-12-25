@@ -100,6 +100,16 @@ function getCurrentUser(request) {
   return session;
 }
 
+function refreshSession(request, response) {
+  const token = getCookie(request, COOKIE_NAME);
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
+
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")
+    .run(Date.now() + SESSION_DURATION_MS, tokenHash);
+  setSessionCookie(response, token);
+}
+
 function requireUser(request) {
   const user = getCurrentUser(request);
   if (!user) throw new HttpError(401, "Please log in to continue.");
@@ -161,6 +171,7 @@ async function createSession(userId, response) {
 async function handleApi(request, response, pathname) {
   if (pathname === "/api/me" && request.method === "GET") {
     const user = getCurrentUser(request);
+    if (user) refreshSession(request, response);
     sendJson(response, 200, { user: user ? publicUser(user) : null });
     return;
   }
@@ -296,6 +307,18 @@ async function serveStatic(request, response, pathname) {
 
 const server = createServer(async (request, response) => {
   try {
+    const requestHost = request.headers.host?.split(":")[0].toLowerCase();
+    if (HOST === "127.0.0.1" && requestHost === "localhost") {
+      const target = new URL(request.url, `http://${request.headers.host}`);
+      target.hostname = HOST;
+      response.writeHead(308, {
+        "Cache-Control": "no-store",
+        Location: target.href,
+      });
+      response.end();
+      return;
+    }
+
     const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
     if (url.pathname.startsWith("/api/")) {
       await handleApi(request, response, url.pathname);

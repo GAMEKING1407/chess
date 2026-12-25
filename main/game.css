@@ -3,31 +3,40 @@ body {
 }
 
 main {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
-  gap: 1rem;
   max-width: 70rem;
   margin-inline: auto;
   padding: 1rem;
 }
 
-main > h1 {
-  grid-column: 1 / -1;
+#workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
 }
 
-main > section {
+#workspace > * {
   min-width: 0;
 }
 
-#game {
-  grid-row: span 3;
+#sidebar {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
 }
 
 .game-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+#account-status:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 #game table {
@@ -62,8 +71,22 @@ main > section {
 
 #auth-forms {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 1rem;
+}
+
+#stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+#stats div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+#stats dd {
+  margin: 0;
 }
 
 #account form p {
@@ -106,21 +129,7 @@ main > section {
 }
 
 @media (max-width: 48rem) {
-  main {
-    grid-template-columns: 1fr;
-  }
-
-  main > h1 {
-    grid-column: 1;
-  }
-
-  #game {
-    grid-row: auto;
-  }
-}
-
-@media (max-width: 32rem) {
-  #auth-forms {
+  #workspace {
     grid-template-columns: 1fr;
   }
 }

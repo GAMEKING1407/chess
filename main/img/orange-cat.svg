@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>Orange Cat chess bot</title>
   <path d="M103 211 88 83l119 70a164 164 0 0 1 98 0l119-70-15 128a182 182 0 0 1 41 112c0 104-86 172-194 172S62 427 62 323a182 182 0 0 1 41-112Z" fill="#f28b2c" stroke="#a9531c" stroke-linejoin="round" stroke-width="16"/>
   <circle cx="194" cy="272" r="24" fill="#4a2d20"/>
   <circle cx="318" cy="272" r="24" fill="#4a2d20"/>
