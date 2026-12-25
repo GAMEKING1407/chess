@@ -1,0 +1,21 @@
+[
+  {
+    "id": "traditional",
+    "name": "Traditional",
+    "type": "images",
+    "pieces": {
+      "K": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_klt45.svg",
+      "Q": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qlt45.svg",
+      "R": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rlt45.svg",
+      "B": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_blt45.svg",
+      "N": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_nlt45.svg",
+      "P": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_plt45.svg",
+      "k": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_kdt45.svg",
+      "q": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qdt45.svg",
+      "r": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rdt45.svg",
+      "b": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_bdt45.svg",
+      "n": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_ndt45.svg",
+      "p": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_pdt45.svg"
+    }
+  }
+]

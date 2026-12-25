@@ -7,6 +7,8 @@ const botOptions = document.getElementById("bot-options");
 const selectedBotImage = document.getElementById("selected-bot-image");
 const selectedBotName = document.getElementById("selected-bot-name");
 const selectedBotElo = document.getElementById("selected-bot-elo");
+const pieceSkinSelect = document.getElementById("piece-skin");
+const skinMessageEl = document.getElementById("skin-message");
 const accountSectionEl = document.getElementById("account");
 const accountStatusEl = document.getElementById("account-status");
 const accountMessageEl = document.getElementById("account-message");
@@ -17,23 +19,12 @@ const PIECE_NAMES = {
   K: "white king", Q: "white queen", R: "white rook", B: "white bishop", N: "white knight", P: "white pawn",
   k: "black king", q: "black queen", r: "black rook", b: "black bishop", n: "black knight", p: "black pawn",
 };
-const PIECE_IMAGES = {
-  K: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_klt45.svg",
-  Q: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qlt45.svg",
-  R: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rlt45.svg",
-  B: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_blt45.svg",
-  N: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_nlt45.svg",
-  P: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_plt45.svg",
-  k: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_kdt45.svg",
-  q: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_qdt45.svg",
-  r: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_rdt45.svg",
-  b: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_bdt45.svg",
-  n: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_ndt45.svg",
-  p: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Chess_pdt45.svg",
-};
+const PIECE_SYMBOLS = new Set(["♔", "♕", "♖", "♗", "♘", "♙", "♚", "♛", "♜", "♝", "♞", "♟"]);
 
 let bots = [{ name: "Easy", elo: 600, image: "./bot-easy.svg" }];
 let selectedBot = bots[0];
+let pieceSkins = [];
+let selectedPieceSkin = null;
 let currentUser = null;
 let game = new Game();
 let selectedSquare = null;
@@ -145,6 +136,88 @@ function renderBotOptions() {
   });
 }
 
+function validatePieceSkins(skins) {
+  const pieceKeys = Object.keys(PIECE_NAMES);
+  const skinIds = new Set();
+  return Array.isArray(skins) &&
+    skins.length > 0 &&
+    skins.every((skin) => {
+      if (
+        !skin ||
+        typeof skin.id !== "string" ||
+        !/^[a-z0-9-]+$/.test(skin.id) ||
+        skinIds.has(skin.id) ||
+        typeof skin.name !== "string" ||
+        !["images", "symbols"].includes(skin.type) ||
+        !skin.pieces ||
+        typeof skin.pieces !== "object"
+      ) {
+        return false;
+      }
+      skinIds.add(skin.id);
+      return pieceKeys.every((piece) => {
+        const value = skin.pieces[piece];
+        return skin.type === "images"
+          ? typeof value === "string" && /^(https:\/\/|\.\/|\/)/.test(value)
+          : PIECE_SYMBOLS.has(value);
+      });
+    });
+}
+
+function renderPieceSkinOptions() {
+  pieceSkinSelect.replaceChildren();
+  pieceSkins.forEach((skin) => {
+    const option = document.createElement("option");
+    option.value = skin.id;
+    option.textContent = skin.name;
+    pieceSkinSelect.appendChild(option);
+  });
+  pieceSkinSelect.value = selectedPieceSkin.id;
+  pieceSkinSelect.disabled = false;
+}
+
+async function loadPieceSkins() {
+  try {
+    const response = await fetch("./piece-skins.json");
+    if (!response.ok) throw new Error(`Could not load piece-skins.json: ${response.status}`);
+    const loadedSkins = await response.json();
+    if (!validatePieceSkins(loadedSkins)) {
+      throw new Error("piece-skins.json contains an invalid piece style.");
+    }
+    pieceSkins = loadedSkins;
+
+    let savedSkinId = null;
+    try {
+      savedSkinId = window.localStorage.getItem("chess-piece-skin");
+    } catch (error) {
+      console.error(error);
+      skinMessageEl.textContent = "Piece style loaded, but the saved choice could not be read.";
+    }
+    selectedPieceSkin =
+      pieceSkins.find((skin) => skin.id === savedSkinId) ??
+      pieceSkins.find((skin) => skin.id === "traditional") ??
+      pieceSkins[0];
+    renderPieceSkinOptions();
+    render();
+  } catch (error) {
+    console.error(error);
+    skinMessageEl.textContent = `Piece styles could not be loaded: ${error.message}`;
+    setStatus("The chess pieces could not be loaded.", "error");
+  }
+}
+
+function createSymbolImage(symbol, piece, alt) {
+  const isWhite = piece === piece.toUpperCase();
+  const fill = isWhite ? "#fff" : "#222";
+  const stroke = isWhite ? "#222" : "#fff";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="52" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI Symbol, DejaVu Sans, sans-serif" font-size="72" fill="${fill}" stroke="${stroke}" stroke-width="2">${symbol}</text></svg>`;
+  const image = document.createElement("img");
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  image.alt = alt;
+  image.draggable = false;
+  return image;
+}
+
 function getBotAiSettings(bot) {
   const strength = Math.max(0, Math.min(1, (bot.elo - 600) / 1600));
   return {
@@ -191,6 +264,8 @@ function finishGame(state) {
 }
 
 function render() {
+  if (!selectedPieceSkin) return;
+
   const state = game.exportJson();
   boardEl.replaceChildren();
 
@@ -210,14 +285,18 @@ function render() {
       button.classList.add((rankIndex + fileIndex) % 2 === 0 ? "light-square" : "dark-square");
       button.draggable = Boolean(piece && piece === piece.toUpperCase() && currentUser && state.turn === "white");
       if (piece) {
-        const image = document.createElement("img");
-        image.src = PIECE_IMAGES[piece];
-        image.alt = PIECE_NAMES[piece];
-        image.draggable = false;
+        const image = selectedPieceSkin.type === "images"
+          ? document.createElement("img")
+          : createSymbolImage(selectedPieceSkin.pieces[piece], piece, PIECE_NAMES[piece]);
+        if (selectedPieceSkin.type === "images") {
+          image.src = selectedPieceSkin.pieces[piece];
+          image.alt = PIECE_NAMES[piece];
+          image.draggable = false;
+        }
         button.appendChild(image);
         if (isTarget) button.append(" *");
       } else {
-        button.textContent = isTarget ? "*" : "·";
+        button.textContent = isTarget ? "*" : "";
       }
       button.setAttribute("aria-label", `${square}${piece ? `, ${PIECE_NAMES[piece]}` : ""}${isTarget ? ", legal move" : ""}`);
       button.setAttribute("aria-pressed", String(isSelected));
@@ -374,11 +453,22 @@ botOptions.addEventListener("click", (event) => {
   botPicker.open = false;
 });
 document.getElementById("new-game").addEventListener("click", startNewGame);
+pieceSkinSelect.addEventListener("change", () => {
+  selectedPieceSkin = pieceSkins.find((skin) => skin.id === pieceSkinSelect.value) ?? selectedPieceSkin;
+  render();
+  try {
+    window.localStorage.setItem("chess-piece-skin", selectedPieceSkin.id);
+    skinMessageEl.textContent = "";
+  } catch (error) {
+    console.error(error);
+    skinMessageEl.textContent = "Piece style changed, but the choice could not be saved.";
+  }
+});
 
 renderAuthState();
 renderStats();
-render();
 loadBots();
+loadPieceSkins();
 api("/api/me")
   .then((response) => {
     currentUser = response.user;

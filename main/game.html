@@ -71,6 +71,13 @@
           </section>
 
           <section id="settings" aria-label="Game settings">
+            <p>
+              <label for="piece-skin">Piece style</label>
+              <select id="piece-skin" disabled>
+                <option>Loading piece styles…</option>
+              </select>
+            </p>
+            <p id="skin-message" role="status" aria-live="polite"></p>
             <p>Choose an opponent</p>
             <details id="bot-picker">
               <summary>
