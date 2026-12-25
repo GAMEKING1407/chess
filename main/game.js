@@ -292,6 +292,7 @@ function render() {
           image.src = selectedPieceSkin.pieces[piece];
           image.alt = PIECE_NAMES[piece];
           image.draggable = false;
+          if (selectedPieceSkin.id === "wooden") image.classList.add("wooden-piece");
         }
         button.appendChild(image);
         if (isTarget) button.append(" *");

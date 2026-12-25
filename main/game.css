@@ -73,6 +73,10 @@ main {
   height: 80%;
 }
 
+#game td img.wooden-piece {
+  height: 95%;
+}
+
 #auth-forms {
   display: grid;
   gap: 1rem;
